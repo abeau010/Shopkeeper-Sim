@@ -47,7 +47,7 @@ public class Shelf : MonoBehaviour, IInteractable
     {
         if (slot.stock <= 0 || !playerHands.TryAddItem(slot.item)) return false;
         slot.stock--;
-        menu.Refresh();
+        RefreshMenu();
         return true;
     }
 
@@ -61,11 +61,17 @@ public class Shelf : MonoBehaviour, IInteractable
             {
                 playerHands.RemoveItem(i);
                 slot.stock++;
-                menu.Refresh();
+                RefreshMenu();
                 return true;
             }
         }
         return false;
+    }
+
+    // The menu is made in Awake, which doesn't run in Edit Mode tests
+    private void RefreshMenu()
+    {
+        if (menu != null) menu.Refresh();
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
