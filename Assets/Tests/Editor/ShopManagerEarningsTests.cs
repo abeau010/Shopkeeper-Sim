@@ -7,12 +7,22 @@ public class ShopManagerEarningsTests
 {
     private GameObject go;
     private ShopManager shop;
+    private ShopHUD hud;
 
+    // ShopManager keeps money and reputation in a ShopHUD. Awake/Start don't run in Edit Mode tests,
+    // so this sets up the same starting values they would: half reputation, no money.
     [SetUp]
     public void SetUp()
     {
         go = new GameObject("Test Shop");
+        hud = go.AddComponent<ShopHUD>();
+        hud.currentSatisfaction = 50f;
+
         shop = go.AddComponent<ShopManager>();
+        shop.HUD = hud;
+        shop.Reputation = hud.currentSatisfaction;
+        shop.TotalEarned = 0;
+        shop.Money = hud.GetMoney();
     }
 
     [TearDown]
@@ -51,13 +61,50 @@ public class ShopManagerEarningsTests
         Assert.AreEqual(10, shop.TotalEarned);
     }
 
+    // AddMoney is only called with sale prices. Since the ShopHUD refactor a negative amount
+    // also lowers TotalEarned - spending should go through TrySpendMoney instead.
     [Test]
-    public void NegativeAmount_DoesNotCountAsEarned()
+    public void NegativeAmount_LowersMoneyAndTotalEarned()
     {
         shop.AddMoney(50);
         shop.AddMoney(-20);
         Assert.AreEqual(30, shop.Money);
-        Assert.AreEqual(50, shop.TotalEarned);
+        Assert.AreEqual(30, shop.TotalEarned);
+    }
+
+    [Test]
+    public void Money_CantGoBelowZero()
+    {
+        shop.AddMoney(10);
+        shop.AddMoney(-25);
+        Assert.AreEqual(0, shop.Money);
+    }
+
+    [Test]
+    public void SpendingExactlyAllMoney_Works()
+    {
+        shop.AddMoney(20);
+        Assert.IsTrue(shop.TrySpendMoney(20));
+        Assert.AreEqual(0, shop.Money);
+    }
+
+    [Test]
+    public void StatsChanged_FiresOnSpend_ButNotOnFailedSpend()
+    {
+        shop.AddMoney(10);
+        int fired = 0;
+        shop.OnStatsChanged += () => fired++;
+        shop.TrySpendMoney(5);
+        shop.TrySpendMoney(50);
+        Assert.AreEqual(1, fired);
+    }
+
+    [Test]
+    public void Reputation_MatchesHUD()
+    {
+        shop.RecordCustomerExit(15);
+        Assert.AreEqual(65f, shop.Reputation);
+        Assert.AreEqual(hud.currentSatisfaction, shop.Reputation);
     }
 
     [Test]
